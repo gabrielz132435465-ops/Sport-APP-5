@@ -34,13 +34,13 @@ jobs:
 
       - name: Android SDK einrichten
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
-      - name: Android-Lizenzen akzeptieren
-        run: yes | sdkmanager --licenses
-
-      - name: Android-SDK-Pakete installieren
+      - name: Android SDK Pakete installieren
         run: |
-          sdkmanager "platform-tools"
           sdkmanager "platforms;android-36"
           sdkmanager "build-tools;36.0.0"
 
