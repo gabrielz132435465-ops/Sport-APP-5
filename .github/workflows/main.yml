@@ -35,13 +35,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK installieren
+      - name: Android SDK einrichten
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
+
+      - name: Android SDK Lizenzen akzeptieren
+        run: |
+          yes | sdkmanager --licenses || true
+
+      - name: Android SDK Pakete installieren
+        run: |
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-36"
+          sdkmanager "build-tools;36.0.0"
 
       - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v4
@@ -53,6 +58,12 @@ jobs:
           test -f settings.gradle.kts -o -f settings.gradle
           test -f app/build.gradle.kts -o -f app/build.gradle
           echo "BERGFORM-Projekt gefunden."
+
+      - name: Java und Android SDK prüfen
+        run: |
+          java -version
+          gradle --version
+          sdkmanager --list_installed
 
       - name: Android Build
         run: |
@@ -77,10 +88,10 @@ jobs:
             BERGFORM/app/build/test-results/
           if-no-files-found: ignore
 
-      - name: APK hochladen
+      - name: Debug APK hochladen
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: BERGFORM-2.1.1-APK
+          name: BERGFORM-APK
           path: BERGFORM/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
