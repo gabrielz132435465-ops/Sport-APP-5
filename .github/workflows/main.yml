@@ -1,14 +1,11 @@
+
 name: BERGFORM Android Build
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   pull_request:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -40,27 +37,24 @@ jobs:
 
       - name: Android SDK installieren
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
 
-      - name: Android SDK Pakete installieren
-        run: |
-          sdkmanager --install \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
-
-      - name: Gradle 8.11.1 einrichten
+      - name: Gradle einrichten
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
       - name: Projektstruktur prüfen
         run: |
-          test -f settings.gradle.kts
-          test -f build.gradle.kts
-          test -f app/build.gradle.kts
+          test -f settings.gradle.kts -o -f settings.gradle
+          test -f app/build.gradle.kts -o -f app/build.gradle
           echo "BERGFORM-Projekt gefunden."
 
-      - name: Gradle Build
+      - name: Android Build
         run: |
           gradle --no-daemon clean assembleDebug
 
@@ -83,7 +77,7 @@ jobs:
             BERGFORM/app/build/test-results/
           if-no-files-found: ignore
 
-      - name: Debug APK hochladen
+      - name: APK hochladen
         if: success()
         uses: actions/upload-artifact@v4
         with:
