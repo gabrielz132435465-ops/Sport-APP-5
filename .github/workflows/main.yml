@@ -1,0 +1,92 @@
+name: BERGFORM Android Build
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bergform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, Tests und APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: BERGFORM
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Java 17 installieren
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK installieren
+        uses: android-actions/setup-android@v3
+
+      - name: Android SDK Pakete installieren
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+      - name: Gradle 8.11.1 einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Projektstruktur prüfen
+        run: |
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          echo "BERGFORM-Projekt gefunden."
+
+      - name: Gradle Build
+        run: |
+          gradle --no-daemon clean assembleDebug
+
+      - name: Unit Tests
+        run: |
+          gradle --no-daemon testDebugUnitTest
+
+      - name: Android Lint
+        if: always()
+        run: |
+          gradle --no-daemon lintDebug
+
+      - name: Prüfberichte hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BERGFORM-Pruefberichte
+          path: |
+            BERGFORM/app/build/reports/
+            BERGFORM/app/build/test-results/
+          if-no-files-found: ignore
+
+      - name: Debug APK hochladen
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BERGFORM-2.1.1-APK
+          path: BERGFORM/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
