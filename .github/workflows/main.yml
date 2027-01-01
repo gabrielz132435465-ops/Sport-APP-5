@@ -3,23 +3,20 @@ name: BERGFORM Android Build
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - main
   pull_request:
-    branches: [main, master]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: bergform-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build, Tests und APK
+    name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     defaults:
       run:
@@ -29,7 +26,7 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v4
 
-      - name: Java 17 installieren
+      - name: Java einrichten
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -38,11 +35,10 @@ jobs:
       - name: Android SDK einrichten
         uses: android-actions/setup-android@v3
 
-      - name: Android SDK Lizenzen akzeptieren
-        run: |
-          yes | sdkmanager --licenses || true
+      - name: Android-Lizenzen akzeptieren
+        run: yes | sdkmanager --licenses
 
-      - name: Android SDK Pakete installieren
+      - name: Android-SDK-Pakete installieren
         run: |
           sdkmanager "platform-tools"
           sdkmanager "platforms;android-36"
@@ -53,45 +49,30 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Projektstruktur prüfen
-        run: |
-          test -f settings.gradle.kts -o -f settings.gradle
-          test -f app/build.gradle.kts -o -f app/build.gradle
-          echo "BERGFORM-Projekt gefunden."
+      - name: Projekt bereinigen und APK bauen
+        run: gradle --no-daemon clean assembleDebug
 
-      - name: Java und Android SDK prüfen
-        run: |
-          java -version
-          gradle --version
-          sdkmanager --list_installed
+      - name: Unit-Tests ausführen
+        run: gradle --no-daemon testDebugUnitTest
 
-      - name: Android Build
-        run: |
-          gradle --no-daemon clean assembleDebug
+      - name: Lint-Prüfung
+        run: gradle --no-daemon lintDebug
 
-      - name: Unit Tests
-        run: |
-          gradle --no-daemon testDebugUnitTest
-
-      - name: Android Lint
-        if: always()
-        run: |
-          gradle --no-daemon lintDebug
+      - name: APK hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: BERGFORM-debug-apk
+          path: BERGFORM/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Prüfberichte hochladen
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: BERGFORM-Pruefberichte
+          name: BERGFORM-build-reports
           path: |
             BERGFORM/app/build/reports/
             BERGFORM/app/build/test-results/
           if-no-files-found: ignore
-
-      - name: Debug APK hochladen
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: BERGFORM-APK
-          path: BERGFORM/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          retention-days: 7
